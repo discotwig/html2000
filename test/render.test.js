@@ -32,6 +32,31 @@ test("home page escapes app-owned text", () => {
   assert.match(html, /&amp; more/);
 });
 
+test("home page shows a conventions section", () => {
+  const html = renderHomePage([]);
+  assert.match(html, /<h2>Conventions<\/h2>/);
+  for (const term of ["Surface", "Entrance", "Below", "Up"]) {
+    assert.match(html, new RegExp(`<dt>${term}</dt>`));
+  }
+});
+
+test("entrances show how many pages lie below them", () => {
+  const single = renderHomePage([{ ...sampleRoot, pagesBelow: 1 }]);
+  assert.match(single, /1 page below\. Created 2026-07-01\./);
+
+  const many = renderHomePage([{ ...sampleRoot, pagesBelow: 7 }]);
+  assert.match(many, /7 pages below\. Created 2026-07-01\./);
+
+  const none = renderHomePage([{ ...sampleRoot, pagesBelow: 0 }]);
+  assert.match(none, /Created 2026-07-01\./);
+  assert.doesNotMatch(none, /0 pages below/);
+});
+
+test("create form warns that page creation takes a moment", () => {
+  const html = renderHomePage([]);
+  assert.match(html, /takes a moment/);
+});
+
 test("home page contains no CSS or client JS", () => {
   const html = renderHomePage([sampleRoot]);
   assert.doesNotMatch(html, /<script/);

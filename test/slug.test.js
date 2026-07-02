@@ -16,6 +16,23 @@ test("slugify collapses whitespace and repeated hyphens", () => {
   assert.equal(slugify("  Hello --  World  "), "hello-world");
 });
 
+test("slugify transliterates accented characters", () => {
+  assert.equal(slugify("Jökulsárlón Glacier Lagoon"), "jokulsarlon-glacier-lagoon");
+  assert.equal(slugify("Café Menu"), "cafe-menu");
+});
+
+test("slugify caps length at a word boundary", () => {
+  const slug = slugify(
+    "A very long and rambling page title that would produce an unreasonably long url segment"
+  );
+  assert.ok(slug.length <= 60, `slug too long: ${slug} (${slug.length})`);
+  assert.doesNotMatch(slug, /-$/);
+  assert.doesNotMatch(slug, /^-/);
+  // Cut lands between words, not mid-word.
+  const original = "a-very-long-and-rambling-page-title-that-would-produce-an-unreasonably-long-url-segment";
+  assert.ok(original.startsWith(`${slug}-`), `not a word-boundary cut: ${slug}`);
+});
+
 test("slugify falls back when nothing survives", () => {
   assert.equal(slugify("!!!", "abc123"), "abc123");
 });

@@ -2,11 +2,21 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Project status
+## Commands
 
-This repository currently contains only planning documents — `ARCHITECTURE.md` and `IMPLEMENTATION_PLAN.md`. No code, `package.json`, or source tree exists yet. There are no build, lint, or test commands to run because nothing has been implemented. When implementation begins, follow `IMPLEMENTATION_PLAN.md` phase by phase (Phase 0 → Project Setup through Phase 7 → Tests) and update this file with real commands as they come into existence.
+- `npm run dev` — start the server with auto-restart (`node --watch`); serves on `PORT` (default 3000)
+- `npm start` — start the server
+- `npm test` — run all tests (`node --test`, zero-dependency built-in runner)
+- `node --test test/slug.test.js` — run a single test file
+- Env (via `.env`, see `.env.example`): `AI_API_KEY` (Anthropic key), `AI_MODEL` (default `claude-opus-4-8`), `DB_PATH` (default `data/html2000.sqlite`), `PORT`
 
-`ARCHITECTURE.md` is the authoritative product/design spec. `IMPLEMENTATION_PLAN.md` translates it into a concrete build plan, including the recommended stack (Node.js, Express or equivalent, server-rendered HTML, SQLite, one AI provider adapter behind an env-configured interface, zero CSS, zero client JS for v1) and a suggested file layout (`src/server.js`, `db.js`, `pages.js`, `render.js`, `ai.js`, `sanitize.js`, `slug.js`, `errors.js`). Before making architectural decisions not covered below, read the full `ARCHITECTURE.md`.
+## Code layout
+
+Node.js + Express 5 (ESM), SQLite via built-in `node:sqlite` (prints an experimental warning on Node 22 — harmless). `src/server.js` (entry: env + db + listen) → `src/app.js` (`createApp(db, {generatePage})` — routes; the generator is injectable so route tests run offline) → `src/pages.js` (repository), `src/render.js` (all HTML templates + `escapeHtml`), `src/ai.js` (Claude adapter: structured JSON output, local re-validation), `src/sanitize.js` (allow-list sanitizer, applied before storage), `src/slug.js`, `src/db.js` (schema). Tests in `test/*.test.js` use in-memory SQLite and fake generators — they must never call the real API.
+
+The project follows `.agents/skills/feature-develop/SKILL.md`: document → failing tests → implement → run → commit.
+
+`ARCHITECTURE.md` is the authoritative product/design spec; `IMPLEMENTATION_PLAN.md` is the phased build plan (Phases 0–6 complete; Phase 7 = remaining test/verification work). Before making architectural decisions not covered below, read the full `ARCHITECTURE.md`.
 
 ## What html2000 is
 

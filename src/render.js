@@ -21,6 +21,15 @@ ${body}
 `;
 }
 
+function describeEntrance(root) {
+  const created = `Created ${escapeHtml(root.createdAt.slice(0, 10))}.`;
+  if (!root.pagesBelow) {
+    return created;
+  }
+  const below = root.pagesBelow === 1 ? "1 page below" : `${root.pagesBelow} pages below`;
+  return `${below}. ${created}`;
+}
+
 function renderEntranceList(roots) {
   if (roots.length === 0) {
     return `<p><small>None yet.</small></p>`;
@@ -29,7 +38,7 @@ function renderEntranceList(roots) {
     .map(
       (root) => `    <li>
       <a href="${escapeHtml(root.path)}">${escapeHtml(root.title)}</a><br>
-      <small>Created ${escapeHtml(root.createdAt.slice(0, 10))}.</small>
+      <small>${describeEntrance(root)}</small>
     </li>`
     )
     .join("\n");
@@ -107,7 +116,8 @@ ${page.html}
       </p>
 
       <p>
-        <button>Create page</button>
+        <button>Create page</button><br>
+        <small>Creating a page takes a moment. You will arrive at it when it is ready.</small>
       </p>
     </form>
   </section>
@@ -173,7 +183,8 @@ export function renderHomePage(roots) {
       </p>
 
       <p>
-        <button>Create page</button>
+        <button>Create page</button><br>
+        <small>Creating a page takes a moment. You will arrive at it when it is ready.</small>
       </p>
     </fieldset>
   </form>
@@ -187,6 +198,24 @@ export function renderHomePage(roots) {
   </p>
 
   ${renderEntranceList(roots)}
+
+  <hr>
+
+  <h2>Conventions</h2>
+
+  <dl>
+    <dt>Surface</dt>
+    <dd>This page.</dd>
+
+    <dt>Entrance</dt>
+    <dd>A top-level page created from the surface.</dd>
+
+    <dt>Below</dt>
+    <dd>Pages created from another page.</dd>
+
+    <dt>Up</dt>
+    <dd>The page that created the current page.</dd>
+  </dl>
 </body>
 </html>
 `;

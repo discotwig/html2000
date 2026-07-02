@@ -83,6 +83,11 @@ test("create-child form posts to ./new with a labelled textarea", () => {
   assert.match(html, /<textarea id="prompt" name="prompt"/);
 });
 
+test("create-child form warns that page creation takes a moment", () => {
+  const html = renderGeneratedPage(page, parent, []);
+  assert.match(html, /takes a moment/);
+});
+
 test("suggested children render as forms with hidden prompts, never links", () => {
   const html = renderGeneratedPage(page, parent, []);
   assert.match(

@@ -5,6 +5,7 @@ import {
   findPageById,
   listRootPages,
   listChildren,
+  countPagesBelow,
   getAncestorChain,
 } from "./pages.js";
 import {
@@ -22,10 +23,15 @@ const MAX_PROMPT_LENGTH = 4000;
 
 export function createApp(db, { generatePage = aiGeneratePage } = {}) {
   const app = express();
+  app.disable("x-powered-by");
   app.use(express.urlencoded({ extended: false }));
 
   app.get("/", (req, res) => {
-    res.type("html").send(renderHomePage(listRootPages(db)));
+    const roots = listRootPages(db).map((root) => ({
+      ...root,
+      pagesBelow: countPagesBelow(db, root.id),
+    }));
+    res.type("html").send(renderHomePage(roots));
   });
 
   app.post("/new", async (req, res) => {

@@ -163,6 +163,20 @@ test("page URLs without a trailing slash redirect to the canonical path", async 
   assert.equal(res.headers.get("location"), rootPath);
 });
 
+test("home entrance shows a live count of pages below it", async () => {
+  const base = await startApp();
+  const rootPath = (
+    await postForm(`${base}/new`, { prompt: "Trip to Iceland" })
+  ).headers.get("location");
+  const childPath = (
+    await postForm(`${base}${rootPath}new`, { prompt: "Packing list" })
+  ).headers.get("location");
+  await postForm(`${base}${childPath}new`, { prompt: "Winter hiking" });
+
+  const home = await (await fetch(`${base}/`)).text();
+  assert.match(home, /2 pages below\./);
+});
+
 test("child creation passes current page and ancestors to the generator", async () => {
   const inputs = [];
   const spyingGenerate = async (input) => {

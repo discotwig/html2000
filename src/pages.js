@@ -77,6 +77,13 @@ export function listChildren(db, parentId) {
   return rows.map(rowToPage);
 }
 
+export function countPagesBelow(db, rootId) {
+  const row = db
+    .prepare(`select count(*) as n from pages where root_id = ? and id != ?`)
+    .get(rootId, rootId);
+  return row.n;
+}
+
 export function getAncestorChain(db, page) {
   const ancestors = [];
   let parentId = page.parentId;

@@ -17,7 +17,8 @@ Respond with JSON matching the required schema:
 
 Rules for "html":
 - It is a fragment, not a document. Never include <!doctype>, <html>, <head>, <body>, or <main>.
-- Start with an <h2>. Use only these tags: h2 h3 h4 p ul ol li dl dt dd table thead tbody tr th td blockquote pre code details summary strong em a.
+- The app renders "title" as the page's <h1> above your fragment. Do not repeat or restate the title as your first heading — begin directly with the first section of content.
+- Start with an <h2> naming the first section. Use only these tags: h2 h3 h4 p ul ol li dl dt dd table thead tbody tr th td blockquote pre code details summary strong em a.
 - No CSS of any kind: no <style>, no style= attributes, no class names.
 - No scripts, no forms, no inputs, no buttons, no iframes, no images.
 - No Markdown. HTML only.
