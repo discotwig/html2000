@@ -7,6 +7,20 @@ export function escapeHtml(text) {
     .replaceAll("'", "&#39;");
 }
 
+function documentShell(title, body) {
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>${escapeHtml(title)}</title>
+</head>
+<body>
+${body}
+</body>
+</html>
+`;
+}
+
 function renderEntranceList(roots) {
   if (roots.length === 0) {
     return `<p><small>None yet.</small></p>`;
@@ -22,6 +36,108 @@ function renderEntranceList(roots) {
   return `<ol reversed>
 ${items}
   </ol>`;
+}
+
+function renderSuggestedChildren(suggestedChildren) {
+  if (!suggestedChildren || suggestedChildren.length === 0) {
+    return "";
+  }
+  const forms = suggestedChildren
+    .map(
+      (suggestion) => `    <form method="post" action="./new">
+      <p>
+        <input type="hidden" name="prompt" value="${escapeHtml(suggestion.prompt)}">
+        <button>${escapeHtml(suggestion.label)}</button>
+      </p>
+    </form>`
+    )
+    .join("\n");
+  return `
+  <section>
+    <h2>Suggested deeper pages</h2>
+
+${forms}
+  </section>
+`;
+}
+
+function renderChildList(children) {
+  if (children.length === 0) {
+    return `<p>No pages below this one yet.</p>`;
+  }
+  const items = children
+    .map(
+      (child) =>
+        `      <li><a href="${escapeHtml(child.path)}">${escapeHtml(child.title)}</a></li>`
+    )
+    .join("\n");
+  return `<ul>
+${items}
+    </ul>`;
+}
+
+export function renderGeneratedPage(page, parent, children) {
+  const upHref = parent ? parent.path : "/";
+  const body = `  <p><a href="${escapeHtml(upHref)}">Up</a></p>
+
+  <h1>${escapeHtml(page.title)}</h1>
+
+  <p>
+    <small>
+      Created from:
+      <q>${escapeHtml(page.prompt)}</q>
+    </small>
+  </p>
+
+  <hr>
+
+  <main>
+${page.html}
+  </main>
+
+  <hr>
+
+  <section>
+    <h2>Create a page below this one</h2>
+
+    <form method="post" action="./new">
+      <p>
+        <label for="prompt">Request</label><br>
+        <textarea id="prompt" name="prompt" rows="6" cols="72"></textarea>
+      </p>
+
+      <p>
+        <button>Create page</button>
+      </p>
+    </form>
+  </section>
+${renderSuggestedChildren(page.suggestedChildren)}
+  <section>
+    <h2>Pages below this one</h2>
+    ${renderChildList(children)}
+  </section>
+
+  <hr>
+
+  <p><small><a href="/">Return to the surface</a></small></p>`;
+  return documentShell(page.title, body);
+}
+
+export function renderNotFoundPage() {
+  return documentShell(
+    "Page not found",
+    `  <h1>Page not found</h1>
+  <p><a href="/">Return to the surface</a></p>`
+  );
+}
+
+export function renderCreationFailedPage(upPath) {
+  return documentShell(
+    "Page could not be created",
+    `  <h1>Page could not be created</h1>
+  <p>The model did not return a usable page.</p>
+  <p><a href="${escapeHtml(upPath)}">Up</a></p>`
+  );
 }
 
 export function renderHomePage(roots) {
