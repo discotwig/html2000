@@ -1,0 +1,41 @@
+---
+description: "Use when implementing a new feature in html2000. Document the feature, write failing tests first, implement, run tests, iterate until passing, then commit."
+alwaysApply: false
+---
+
+# Feature Develop
+
+Use this rule when implementing a new feature or clearly scoped behavior change in `html2000`.
+
+Follow this workflow:
+
+1. Document the feature clearly.
+2. Write failing tests for exactly the desired behavior.
+3. Implement the feature to pass those tests.
+4. Run the tests.
+5. If tests fail, make small focused adjustments and rerun them until they pass.
+6. Commit the completed feature after tests pass.
+
+Before developing, read:
+
+- `ARCHITECTURE.md`
+- `IMPLEMENTATION_PLAN.md`
+- `CLAUDE.md`, if present
+- `.agents/skills/feature-develop/SKILL.md`, which is the canonical detailed version of this workflow
+
+Respect the v1 rules:
+
+- no CSS;
+- no client-side JavaScript;
+- server-rendered HTML;
+- links go to existing pages;
+- forms create new pages;
+- strict parent/child hierarchy;
+- no sibling links by default;
+- no app-level search;
+- no deletion;
+- no public sharing;
+- no user accounts;
+- sanitize AI-generated HTML.
+
+If a requested feature conflicts with these rules, pause and explain the conflict before implementing.

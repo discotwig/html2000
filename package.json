@@ -1,0 +1,27 @@
+{
+  "name": "html2000",
+  "version": "1.0.0",
+  "description": "html no css",
+  "main": "src/server.js",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/discotwig/html2000.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/discotwig/html2000/issues"
+  },
+  "homepage": "https://github.com/discotwig/html2000#readme",
+  "dependencies": {
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1"
+  }
+}
