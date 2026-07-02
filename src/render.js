@@ -140,6 +140,15 @@ export function renderCreationFailedPage(upPath) {
   );
 }
 
+export function renderBadRequestPage(message, upPath) {
+  return documentShell(
+    "Bad request",
+    `  <h1>Bad request</h1>
+  <p><strong>${escapeHtml(message)}</strong></p>
+  <p><a href="${escapeHtml(upPath)}">Up</a></p>`
+  );
+}
+
 export function renderHomePage(roots) {
   return `<!doctype html>
 <html lang="en">

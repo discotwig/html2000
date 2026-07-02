@@ -1,0 +1,163 @@
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { openDb } from "../src/db.js";
+import { createApp } from "../src/app.js";
+
+const servers = [];
+
+async function startApp() {
+  const db = openDb(":memory:");
+  const server = createApp(db).listen(0);
+  await once(server, "listening");
+  servers.push(server);
+  return `http://localhost:${server.address().port}`;
+}
+
+after(() => {
+  for (const server of servers) server.close();
+});
+
+function postForm(url, fields) {
+  return fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(fields),
+    redirect: "manual",
+  });
+}
+
+test("POST /new creates a root page and redirects to it", async () => {
+  const base = await startApp();
+  const res = await postForm(`${base}/new`, {
+    prompt: "Make me a packing list",
+  });
+
+  assert.equal(res.status, 302);
+  const location = res.headers.get("location");
+  assert.match(location, /^\/[a-z0-9-]+\/$/);
+
+  const page = await fetch(`${base}${location}`);
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.match(html, /<h1>/);
+  assert.match(html, /Make me a packing list/);
+  assert.match(html, /Created from:/);
+});
+
+test("home page lists a created root page as an entrance", async () => {
+  const base = await startApp();
+  const res = await postForm(`${base}/new`, { prompt: "Trip to Iceland" });
+  const location = res.headers.get("location");
+
+  const home = await (await fetch(`${base}/`)).text();
+  assert.match(home, new RegExp(`<a href="${location}">`));
+  assert.doesNotMatch(home, /None yet\./);
+});
+
+test("POST on a page creates a child below it and the parent links to it", async () => {
+  const base = await startApp();
+  const rootRes = await postForm(`${base}/new`, { prompt: "Trip to Iceland" });
+  const rootPath = rootRes.headers.get("location");
+
+  const childRes = await postForm(`${base}${rootPath}new`, {
+    prompt: "Packing list",
+  });
+  assert.equal(childRes.status, 302);
+  const childPath = childRes.headers.get("location");
+  assert.ok(
+    childPath.startsWith(rootPath),
+    `child path ${childPath} should nest under ${rootPath}`
+  );
+  assert.match(childPath, /\/$/);
+
+  const parentHtml = await (await fetch(`${base}${rootPath}`)).text();
+  assert.match(parentHtml, new RegExp(`<a href="${childPath}">`));
+  assert.doesNotMatch(parentHtml, /No pages below this one yet\./);
+
+  const childHtml = await (await fetch(`${base}${childPath}`)).text();
+  assert.match(childHtml, new RegExp(`<a href="${rootPath}">Up</a>`));
+});
+
+test("deeper pages nest a third level down", async () => {
+  const base = await startApp();
+  const rootPath = (
+    await postForm(`${base}/new`, { prompt: "Trip" })
+  ).headers.get("location");
+  const childPath = (
+    await postForm(`${base}${rootPath}new`, { prompt: "Packing list" })
+  ).headers.get("location");
+  const grandPath = (
+    await postForm(`${base}${childPath}new`, { prompt: "Winter hiking" })
+  ).headers.get("location");
+
+  assert.ok(grandPath.startsWith(childPath));
+  const html = await (await fetch(`${base}${grandPath}`)).text();
+  assert.match(html, new RegExp(`<a href="${childPath}">Up</a>`));
+});
+
+test("slug collisions get numeric suffixes", async () => {
+  const base = await startApp();
+  const first = (
+    await postForm(`${base}/new`, { prompt: "Same title" })
+  ).headers.get("location");
+  const second = (
+    await postForm(`${base}/new`, { prompt: "Same title" })
+  ).headers.get("location");
+
+  assert.notEqual(first, second);
+  assert.match(second, /-2\/$/);
+});
+
+test("empty prompt is rejected with 400", async () => {
+  const base = await startApp();
+  const res = await postForm(`${base}/new`, { prompt: "   " });
+  assert.equal(res.status, 400);
+  const html = await res.text();
+  assert.match(html, /Request is required\./);
+});
+
+test("overlong prompt is rejected with 400", async () => {
+  const base = await startApp();
+  const res = await postForm(`${base}/new`, { prompt: "x".repeat(5000) });
+  assert.equal(res.status, 400);
+});
+
+test("unknown page path returns plain 404", async () => {
+  const base = await startApp();
+  const res = await fetch(`${base}/nowhere/`);
+  assert.equal(res.status, 404);
+  const html = await res.text();
+  assert.match(html, /<h1>Page not found<\/h1>/);
+  assert.match(html, /Return to the surface/);
+});
+
+test("creating below a missing page returns 404", async () => {
+  const base = await startApp();
+  const res = await postForm(`${base}/nowhere/new`, { prompt: "child" });
+  assert.equal(res.status, 404);
+});
+
+test("page URLs without a trailing slash redirect to the canonical path", async () => {
+  const base = await startApp();
+  const rootPath = (
+    await postForm(`${base}/new`, { prompt: "Trip to Iceland" })
+  ).headers.get("location");
+
+  const res = await fetch(`${base}${rootPath.slice(0, -1)}`, {
+    redirect: "manual",
+  });
+  assert.equal(res.status, 301);
+  assert.equal(res.headers.get("location"), rootPath);
+});
+
+test("prompt text is escaped in the stub page body", async () => {
+  const base = await startApp();
+  const location = (
+    await postForm(`${base}/new`, { prompt: '<script>alert("x")</script>' })
+  ).headers.get("location");
+
+  const html = await (await fetch(`${base}${location}`)).text();
+  assert.doesNotMatch(html, /<script>alert/);
+  assert.match(html, /&lt;script&gt;/);
+});
