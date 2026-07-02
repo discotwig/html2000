@@ -3,12 +3,24 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { openDb } from "../src/db.js";
 import { createApp } from "../src/app.js";
+import { escapeHtml } from "../src/render.js";
 
 const servers = [];
 
-async function startApp() {
+// Offline stand-in for the AI adapter, mirroring its output shape.
+async function fakeGeneratePage(input) {
+  const title = input.prompt.trim().split(/\s+/).slice(0, 8).join(" ");
+  return {
+    title,
+    summary: `A page about ${title}.`,
+    html: `<h2>Requested</h2><p>${escapeHtml(input.prompt)}</p>`,
+    suggestedChildren: [],
+  };
+}
+
+async function startApp(generatePage = fakeGeneratePage) {
   const db = openDb(":memory:");
-  const server = createApp(db).listen(0);
+  const server = createApp(db, { generatePage }).listen(0);
   await once(server, "listening");
   servers.push(server);
   return `http://localhost:${server.address().port}`;
@@ -149,6 +161,49 @@ test("page URLs without a trailing slash redirect to the canonical path", async 
   });
   assert.equal(res.status, 301);
   assert.equal(res.headers.get("location"), rootPath);
+});
+
+test("child creation passes current page and ancestors to the generator", async () => {
+  const inputs = [];
+  const spyingGenerate = async (input) => {
+    inputs.push(input);
+    return fakeGeneratePage(input);
+  };
+  const base = await startApp(spyingGenerate);
+
+  const rootPath = (
+    await postForm(`${base}/new`, { prompt: "Trip to Iceland" })
+  ).headers.get("location");
+  const childPath = (
+    await postForm(`${base}${rootPath}new`, { prompt: "Packing list" })
+  ).headers.get("location");
+  await postForm(`${base}${childPath}new`, { prompt: "Winter hiking" });
+
+  assert.equal(inputs[0].currentPage, undefined);
+  assert.deepEqual(inputs[0].ancestors, []);
+
+  assert.equal(inputs[1].currentPage.title, "Trip to Iceland");
+  assert.ok(inputs[1].currentPage.summary);
+  assert.ok(inputs[1].currentPage.html);
+  assert.deepEqual(inputs[1].ancestors, []);
+
+  assert.equal(inputs[2].currentPage.title, "Packing list");
+  assert.equal(inputs[2].ancestors.length, 1);
+  assert.equal(inputs[2].ancestors[0].title, "Trip to Iceland");
+  assert.ok(inputs[2].ancestors[0].summary);
+});
+
+test("a failing generator returns 502 and creates no page", async () => {
+  const base = await startApp(async () => {
+    throw new Error("model returned garbage");
+  });
+  const res = await postForm(`${base}/new`, { prompt: "Trip to Iceland" });
+  assert.equal(res.status, 502);
+  const html = await res.text();
+  assert.match(html, /Page could not be created/);
+
+  const home = await (await fetch(`${base}/`)).text();
+  assert.match(home, /None yet\./);
 });
 
 test("prompt text is escaped in the stub page body", async () => {

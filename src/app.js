@@ -14,12 +14,12 @@ import {
   renderCreationFailedPage,
   renderBadRequestPage,
 } from "./render.js";
-import { generatePage } from "./ai.js";
+import { generatePage as aiGeneratePage } from "./ai.js";
 import { slugify, uniqueChildPath } from "./slug.js";
 
 const MAX_PROMPT_LENGTH = 4000;
 
-export function createApp(db) {
+export function createApp(db, { generatePage = aiGeneratePage } = {}) {
   const app = express();
   app.use(express.urlencoded({ extended: false }));
 
@@ -28,7 +28,7 @@ export function createApp(db) {
   });
 
   app.post("/new", async (req, res) => {
-    await handleCreate(db, req, res, null);
+    await handleCreate(db, generatePage, req, res, null);
   });
 
   // Create a child page below an existing page: POST /some/path/new
@@ -39,7 +39,7 @@ export function createApp(db) {
       res.status(404).type("html").send(renderNotFoundPage());
       return;
     }
-    await handleCreate(db, req, res, parent);
+    await handleCreate(db, generatePage, req, res, parent);
   });
 
   // Render any generated page by its canonical path.
@@ -69,7 +69,7 @@ export function createApp(db) {
   return app;
 }
 
-async function handleCreate(db, req, res, parent) {
+async function handleCreate(db, generatePage, req, res, parent) {
   const originPath = parent ? parent.path : "/";
   const prompt = (req.body?.prompt ?? "").trim();
 
