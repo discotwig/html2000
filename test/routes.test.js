@@ -163,6 +163,49 @@ test("page URLs without a trailing slash redirect to the canonical path", async 
   assert.equal(res.headers.get("location"), rootPath);
 });
 
+test("sibling pages are never linked from each other", async () => {
+  const base = await startApp();
+  const rootPath = (
+    await postForm(`${base}/new`, { prompt: "Trip to Iceland" })
+  ).headers.get("location");
+  const firstPath = (
+    await postForm(`${base}${rootPath}new`, { prompt: "Packing list" })
+  ).headers.get("location");
+  const secondPath = (
+    await postForm(`${base}${rootPath}new`, { prompt: "Budget planning" })
+  ).headers.get("location");
+
+  const firstHtml = await (await fetch(`${base}${firstPath}`)).text();
+  assert.doesNotMatch(
+    firstHtml,
+    new RegExp(secondPath.replace(/[/-]/g, "\\$&")),
+    "sibling path leaked into page"
+  );
+
+  // The parent still links to both.
+  const parentHtml = await (await fetch(`${base}${rootPath}`)).text();
+  assert.match(parentHtml, new RegExp(`<a href="${firstPath}">`));
+  assert.match(parentHtml, new RegExp(`<a href="${secondPath}">`));
+});
+
+test("suggested children from the generator render as forms on the created page", async () => {
+  const base = await startApp(async (input) => ({
+    ...(await fakeGeneratePage(input)),
+    suggestedChildren: [
+      { label: "Create packing list", prompt: "Create a packing list." },
+    ],
+  }));
+  const location = (
+    await postForm(`${base}/new`, { prompt: "Trip to Iceland" })
+  ).headers.get("location");
+  const html = await (await fetch(`${base}${location}`)).text();
+
+  assert.match(html, /<h2>Suggested deeper pages<\/h2>/);
+  assert.match(html, /<input type="hidden" name="prompt" value="Create a packing list\.">/);
+  assert.match(html, /<button>Create packing list<\/button>/);
+  assert.doesNotMatch(html, /<a[^>]*>Create packing list<\/a>/);
+});
+
 test("home entrance shows a live count of pages below it", async () => {
   const base = await startApp();
   const rootPath = (

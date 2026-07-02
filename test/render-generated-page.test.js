@@ -4,6 +4,7 @@ import {
   renderGeneratedPage,
   renderNotFoundPage,
   renderCreationFailedPage,
+  renderBadRequestPage,
 } from "../src/render.js";
 
 const parent = {
@@ -156,6 +157,29 @@ test("generated page emits no CSS or client JS of its own", () => {
 test("head title is the escaped page title", () => {
   const html = renderGeneratedPage({ ...page, title: "A & B" }, parent, []);
   assert.match(html, /<title>A &amp; B<\/title>/);
+});
+
+test("error pages contain no CSS or client JS", () => {
+  const pages = [
+    renderNotFoundPage(),
+    renderCreationFailedPage("/trip/"),
+    renderBadRequestPage("Request is required.", "/trip/"),
+  ];
+  for (const html of pages) {
+    assert.doesNotMatch(html, /<script/);
+    assert.doesNotMatch(html, /<style/);
+    assert.doesNotMatch(html, /style="/);
+    assert.doesNotMatch(html, /<link/);
+    assert.doesNotMatch(html, /class="/);
+    assert.match(html, /<!doctype html>/);
+    assert.match(html, /<html lang="en">/);
+  }
+});
+
+test("bad-request page shows the message and a way back", () => {
+  const html = renderBadRequestPage("Request is required.", "/trip/");
+  assert.match(html, /<strong>Request is required\.<\/strong>/);
+  assert.match(html, /<a href="\/trip\/">Up<\/a>/);
 });
 
 test("not-found page returns to the surface", () => {
