@@ -15,6 +15,7 @@ import {
   renderBadRequestPage,
 } from "./render.js";
 import { generatePage as aiGeneratePage } from "./ai.js";
+import { sanitizeFragment } from "./sanitize.js";
 import { slugify, uniqueChildPath } from "./slug.js";
 
 const MAX_PROMPT_LENGTH = 4000;
@@ -122,7 +123,7 @@ async function handleCreate(db, generatePage, req, res, parent) {
     path,
     prompt,
     summary: generated.summary,
-    html: generated.html,
+    html: sanitizeFragment(generated.html),
     suggestedChildren: generated.suggestedChildren,
   });
 

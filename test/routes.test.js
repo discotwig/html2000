@@ -206,6 +206,28 @@ test("a failing generator returns 502 and creates no page", async () => {
   assert.match(home, /None yet\./);
 });
 
+test("generated html is sanitized before storage and rendering", async () => {
+  const base = await startApp(async () => ({
+    title: "Evil Page",
+    summary: "s",
+    html:
+      '<h2>Ok</h2><script>alert(1)</script><p onclick="x()">text</p>' +
+      '<a href="/internal/">internal</a><a href="javascript:alert(1)">js</a>' +
+      '<form action="/pwn"><button>Go</button></form>',
+    suggestedChildren: [],
+  }));
+
+  const location = (
+    await postForm(`${base}/new`, { prompt: "anything" })
+  ).headers.get("location");
+  const html = await (await fetch(`${base}${location}`)).text();
+
+  const main = html.slice(html.indexOf("<main>"), html.indexOf("</main>"));
+  assert.doesNotMatch(main, /<script|onclick|javascript:|<form|<button/);
+  assert.doesNotMatch(main, /href="\/internal\/"/);
+  assert.match(main, /<h2>Ok<\/h2>/);
+});
+
 test("prompt text is escaped in the stub page body", async () => {
   const base = await startApp();
   const location = (
